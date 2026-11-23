@@ -372,4 +372,13 @@ Descárgalo aquí:
   <string name="premium_success_title">Pago exitoso</string>
   <string name="premium_success_description">¡Gracias por apoyar a RemoteLASTv! Premium ya está activo y los anuncios han sido eliminados.</string>
   <string name="premium_success_continue">Disfrutar</string>
+  <string name="update_title">¡Hay una nueva versión disponible!</string>
+  <string name="update_message">Disfruta de las últimas mejoras y funciones.</string>
+  <string name="update_current_version">Versión actual</string>
+  <string name="update_latest_version">Última versión</string>
+  <string name="update_action">Actualizar</string>
+  <string name="update_later">Más tarde</string>
+  <string name="update_build_version">Compilación %1$d</string>
+  <string name="update_download_complete">Actualización descargada</string>
+  <string name="update_install">Instalar</string>
 </resources>

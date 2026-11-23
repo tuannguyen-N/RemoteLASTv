@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -26,9 +27,12 @@ fun AdBanner(
     val loaded by viewModel.loaded.collectAsStateWithLifecycle()
     if (LocalInspectionMode.current || !ready || !canShowAds) return
 
+    // Use LocalContext (Activity context) so AdMob can resolve window metrics for
+    // accurate adaptive banner sizing — ApplicationContext lacks display/window info.
+    val context = LocalContext.current
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val adView = remember(screenWidthDp, canShowAds) {
-        viewModel.getOrCreate(screenWidthDp)
+    val adView = remember(screenWidthDp) {
+        viewModel.getOrCreate(context, screenWidthDp)
     } ?: return
 
     LifecycleResumeEffect(adView) {

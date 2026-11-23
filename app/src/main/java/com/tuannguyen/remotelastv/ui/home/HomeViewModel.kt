@@ -40,7 +40,6 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
@@ -141,14 +140,21 @@ class HomeViewModel @Inject constructor(
     fun onInterstitialUnavailable() {
         if (!awaitingInterstitialResult) return
         awaitingInterstitialResult = false
-        startHomeAdCycle()
+        if (homeAdCycleStartedAt != 0L) {
+            scheduleHomeInterstitialAttempt(
+                homeAdCycleStartedAt,
+                // Ad was not cached yet (not a network failure) — poll again quickly
+                // so we don't add a full 60-second gap just because the load hadn't
+                // finished by the time the schedule fired.
+                InterstitialAdPolicy.HOME_AD_POLL_MILLIS,
+            )
+        }
     }
 
     fun canShowHomeInterstitialNow(): Boolean =
         awaitingInterstitialResult &&
                 canShowHomeInterstitial() &&
-                hasRemoteInteractionInCycle &&
-                SystemClock.elapsedRealtime() - lastRemoteInteractionAt >=
+                SystemClock.elapsedRealtime() - homeIdleStartedAt() >=
                 InterstitialAdPolicy.HOME_IDLE_MILLIS
 
     private fun autoReconnect() {
@@ -221,23 +227,20 @@ class HomeViewModel @Inject constructor(
         awaitingInterstitialResult = false
         if (!isHomeForeground) return
 
-        val cycleStartedAt = homeAdCycleStartedAt
+        scheduleHomeInterstitialAttempt(
+            homeAdCycleStartedAt,
+            InterstitialAdPolicy.HOME_CYCLE_MILLIS,
+        )
+    }
+
+    private fun scheduleHomeInterstitialAttempt(cycleStartedAt: Long, delayMillis: Long) {
+        homeAdCycleJob?.cancel()
         homeAdCycleJob = viewModelScope.launch {
-            delay(
-                max(
-                    0L, cycleStartedAt + InterstitialAdPolicy.HOME_CYCLE_MILLIS -
-                            SystemClock.elapsedRealtime()
-                ).milliseconds
-            )
+            delay(delayMillis.milliseconds)
             if (!isCurrentHomeAdCycle(cycleStartedAt)) return@launch
 
-            if (!hasRemoteInteractionInCycle) {
-                startHomeAdCycle()
-                return@launch
-            }
-
             while (isCurrentHomeAdCycle(cycleStartedAt)) {
-                val idleFor = SystemClock.elapsedRealtime() - lastRemoteInteractionAt
+                val idleFor = SystemClock.elapsedRealtime() - homeIdleStartedAt()
                 val remainingIdleTime = InterstitialAdPolicy.HOME_IDLE_MILLIS - idleFor
                 if (remainingIdleTime > 0L) {
                     delay(remainingIdleTime.milliseconds)
@@ -257,7 +260,7 @@ class HomeViewModel @Inject constructor(
 
                 if (!isCurrentHomeAdCycle(cycleStartedAt)) return@launch
                 if (
-                    SystemClock.elapsedRealtime() - lastRemoteInteractionAt <
+                    SystemClock.elapsedRealtime() - homeIdleStartedAt() <
                     InterstitialAdPolicy.HOME_IDLE_MILLIS
                 ) {
                     continue
@@ -265,13 +268,16 @@ class HomeViewModel @Inject constructor(
                 if (cooldownElapsed && canShowHomeInterstitial()) {
                     awaitingInterstitialResult = true
                     _effect.send(HomeEvent.ShowInterstitial)
+                    return@launch
                 } else {
-                    startHomeAdCycle()
+                    delay(InterstitialAdPolicy.HOME_LOAD_RETRY_MILLIS.milliseconds)
                 }
-                return@launch
             }
         }
     }
+
+    private fun homeIdleStartedAt(): Long =
+        if (hasRemoteInteractionInCycle) lastRemoteInteractionAt else homeAdCycleStartedAt
 
     private fun isCurrentHomeAdCycle(startedAt: Long): Boolean =
         homeAdCycleStartedAt == startedAt && isHomeForeground

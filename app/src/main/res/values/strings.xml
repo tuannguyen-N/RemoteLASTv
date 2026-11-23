@@ -367,4 +367,13 @@
     <string name="premium_success_title">Payment Successful</string>
     <string name="premium_success_description">Thank you for supporting RemoteLASTv! Premium is now active and ads are removed.</string>
     <string name="premium_success_continue">Enjoy</string>
+    <string name="update_title">A new version is available!</string>
+    <string name="update_message">Enjoy the latest improvements and features.</string>
+    <string name="update_current_version">Current version</string>
+    <string name="update_latest_version">Latest version</string>
+    <string name="update_action">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_build_version">Build %1$d</string>
+    <string name="update_download_complete">Update downloaded</string>
+    <string name="update_install">Install</string>
 </resources>

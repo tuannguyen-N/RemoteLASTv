@@ -26,7 +26,7 @@ class AdsInitializer @Inject constructor(
 
     fun initializeIfAllowed() {
         if (!consent.canRequestAds || !started.compareAndSet(false, true)) return
-        appScope.launch(Dispatchers.IO) {
+        appScope.launch(Dispatchers.Main.immediate) {
             MobileAds.initialize(context) { _ready.value = true }
         }
     }

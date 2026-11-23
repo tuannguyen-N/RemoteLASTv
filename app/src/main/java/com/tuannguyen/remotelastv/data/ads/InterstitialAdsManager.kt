@@ -3,7 +3,6 @@ package com.tuannguyen.remotelastv.data.ads
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.SystemClock
 import android.util.Log
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
@@ -21,8 +20,12 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 @Singleton
 class InterstitialAdsManager @Inject constructor(
@@ -43,8 +46,7 @@ class InterstitialAdsManager @Inject constructor(
     @Volatile
     private var isLoading = false
 
-    @Volatile
-    private var lastInterstitialShownElapsedRealtime: Long? = null
+    private var retryJob: Job? = null
 
     init {
         appScope.launch {
@@ -58,6 +60,8 @@ class InterstitialAdsManager @Inject constructor(
                     canShowAds = canShow
                     if (!canShow) {
                         interstitialAd = null
+                        retryJob?.cancel()
+                        retryJob = null
                     } else if (loadRequested) {
                         load()
                     }
@@ -71,26 +75,49 @@ class InterstitialAdsManager @Inject constructor(
         loadRequested = true
         if (!canShowAds || isLoading || interstitialAd != null) return
         isLoading = true
-        InterstitialAd.load(
-            appContext,
-            BuildConfig.ADMOB_INTERSTITIAL_AD_UNIT_ID,
-            AdRequest.Builder().build(),
-            object : InterstitialAdLoadCallback() {
-                override fun onAdLoaded(ad: InterstitialAd) {
-                    synchronized(this@InterstitialAdsManager) {
-                        isLoading = false
-                        if (canShowAds) interstitialAd = ad
-                    }
-                }
+        appScope.launch(Dispatchers.Main.immediate) {
+            loadOnMainThread()
+        }
+    }
 
-                override fun onAdFailedToLoad(error: LoadAdError) {
-                    synchronized(this@InterstitialAdsManager) {
-                        isLoading = false
+    private fun loadOnMainThread() {
+        synchronized(this) {
+            if (!canShowAds || interstitialAd != null) {
+                isLoading = false
+                return
+            }
+        }
+        try {
+            InterstitialAd.load(
+                appContext,
+                BuildConfig.ADMOB_INTERSTITIAL_AD_UNIT_ID,
+                AdRequest.Builder().build(),
+                object : InterstitialAdLoadCallback() {
+                    override fun onAdLoaded(ad: InterstitialAd) {
+                        synchronized(this@InterstitialAdsManager) {
+                            isLoading = false
+                            retryJob?.cancel()
+                            retryJob = null
+                            if (canShowAds) interstitialAd = ad
+                        }
                     }
-                    Log.e(TAG, "Interstitial ad failed to load: ${error.message}")
-                }
-            },
-        )
+
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        synchronized(this@InterstitialAdsManager) {
+                            isLoading = false
+                            scheduleRetry()
+                        }
+                        Log.e(TAG, "Interstitial ad failed to load: code=${error.code} ${error.message}")
+                    }
+                },
+            )
+        } catch (error: RuntimeException) {
+            synchronized(this) {
+                isLoading = false
+                scheduleRetry()
+            }
+            Log.e(TAG, "Could not load interstitial ad", error)
+        }
     }
 
     @Synchronized
@@ -102,13 +129,10 @@ class InterstitialAdsManager @Inject constructor(
         if (!canShowAds) return false
 
         val activity = context.findActivity() ?: return false
-        val lastShownAt = lastInterstitialShownElapsedRealtime
-        if (
-            lastShownAt != null &&
-            SystemClock.elapsedRealtime() - lastShownAt < InterstitialAdPolicy.COOLDOWN_MILLIS
-        ) {
-            return false
-        }
+
+        // Cooldown is enforced by HomeViewModel via CastAdCounterRepository (persistent).
+        // No redundant in-memory cooldown here to avoid blocking ads after app restarts.
+
         val ad = interstitialAd ?: run {
             load()
             return false
@@ -116,7 +140,6 @@ class InterstitialAdsManager @Inject constructor(
         interstitialAd = null
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdShowedFullScreenContent() {
-                lastInterstitialShownElapsedRealtime = SystemClock.elapsedRealtime()
                 appScope.launch {
                     try {
                         premiumLocalDataSource.incrementInterstitialAdCount()
@@ -135,7 +158,7 @@ class InterstitialAdsManager @Inject constructor(
             }
 
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                Log.e(TAG, "Interstitial ad failed to show: ${error.message}")
+                Log.e(TAG, "Interstitial ad failed to show: code=${error.code} ${error.message}")
                 load()
                 onFinished()
             }
@@ -154,6 +177,17 @@ class InterstitialAdsManager @Inject constructor(
         is Activity -> this
         is ContextWrapper -> baseContext.findActivity()
         else -> null
+    }
+
+    private fun scheduleRetry() {
+        if (!canShowAds || !loadRequested || retryJob?.isActive == true) return
+        retryJob = appScope.launch {
+            delay(InterstitialAdPolicy.HOME_LOAD_RETRY_MILLIS.milliseconds)
+            synchronized(this@InterstitialAdsManager) {
+                retryJob = null
+                if (canShowAds && loadRequested) load()
+            }
+        }
     }
 
     private companion object {

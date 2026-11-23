@@ -367,4 +367,13 @@
     <string name="rating_rate_on_google_play">Google Play에서 평가하기</string>
     <string name="rating_maybe_later">나중에하기</string>
     <string name="rating_thank_you">RemoteLASTv를 지원해 주셔서 감사합니다!</string>
+    <string name="update_title">새 버전을 사용할 수 있습니다!</string>
+    <string name="update_message">최신 개선 사항과 기능을 만나보세요.</string>
+    <string name="update_current_version">현재 버전</string>
+    <string name="update_latest_version">최신 버전</string>
+    <string name="update_action">업데이트</string>
+    <string name="update_later">나중에</string>
+    <string name="update_build_version">빌드 %1$d</string>
+    <string name="update_download_complete">업데이트 다운로드 완료</string>
+    <string name="update_install">설치</string>
 </resources>

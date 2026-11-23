@@ -11,8 +11,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -42,6 +46,8 @@ import com.tuannguyen.remotelastv.ui.remote.components.RemoteControls
 import com.tuannguyen.remotelastv.ui.utils.findActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+private val RemoteMinContentHeight = 500.dp
 
 @Composable
 fun RemotePage(
@@ -116,70 +122,82 @@ fun RemotePage(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val compact = this.maxHeight < 700.dp
+        val contentHeight = maxOf(this.maxHeight, RemoteMinContentHeight)
+
         Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize()) {
-                RemoteControls(
-                    uiState = uiState,
-                    pagerState = pagerState,
-                    compact = compact,
-                    onRemoteButtonClick = { key ->
-                        onUserInteraction()
-                        viewModel.onRemoteButtonClick(key)
-                    },
-                    touchpadMode = touchpadMode,
-                    touchpadEvent = { event ->
-                        onUserInteraction()
-                        viewModel.onTouchpad(event)
-                    },
-                    showMouseToggle = showMouseToggle,
-                    onMouseToggle = {
-                        onUserInteraction()
-                        touchpadModeOverride =
-                            if (touchpadMode == TouchpadMode.POINTER) {
-                                TouchpadMode.DIRECTIONAL
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(contentHeight),
+                ) {
+                    RemoteControls(
+                        uiState = uiState,
+                        pagerState = pagerState,
+                        compact = compact,
+                        onRemoteButtonClick = { key ->
+                            onUserInteraction()
+                            viewModel.onRemoteButtonClick(key)
+                        },
+                        touchpadMode = touchpadMode,
+                        touchpadEvent = { event ->
+                            onUserInteraction()
+                            viewModel.onTouchpad(event)
+                        },
+                        showMouseToggle = showMouseToggle,
+                        onMouseToggle = {
+                            onUserInteraction()
+                            touchpadModeOverride =
+                                if (touchpadMode == TouchpadMode.POINTER) {
+                                    TouchpadMode.DIRECTIONAL
+                                } else {
+                                    TouchpadMode.POINTER
+                                }
+                        },
+                        onPageSelected = { page ->
+                            if (page != uiState.selectedPage) onUserInteraction()
+                            viewModel.onPageSelected(page)
+                        },
+                        showKeyboardSheet = {
+                            onUserInteraction()
+                            viewModel.showKeyboardSheet()
+                        },
+                        onStartVoiceRecording = {
+                            onUserInteraction()
+                            if (
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.RECORD_AUDIO,
+                                ) == PackageManager.PERMISSION_GRANTED
+                            ) {
+                                viewModel.startVoiceRecording()
+                            } else if (
+                                uiState.hasRequestedMicrophonePermission &&
+                                activity != null &&
+                                !ActivityCompat.shouldShowRequestPermissionRationale(
+                                    activity,
+                                    Manifest.permission.RECORD_AUDIO,
+                                )
+                            ) {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                        data = Uri.fromParts("package", context.packageName, null)
+                                    },
+                                )
                             } else {
-                                TouchpadMode.POINTER
+                                microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             }
-                    },
-                    onPageSelected = { page ->
-                        if (page != uiState.selectedPage) onUserInteraction()
-                        viewModel.onPageSelected(page)
-                    },
-                    showKeyboardSheet = {
-                        onUserInteraction()
-                        viewModel.showKeyboardSheet()
-                    },
-                    onStartVoiceRecording = {
-                        onUserInteraction()
-                        if (
-                            ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.RECORD_AUDIO,
-                            ) == PackageManager.PERMISSION_GRANTED
-                        ) {
-                            viewModel.startVoiceRecording()
-                        } else if (
-                            uiState.hasRequestedMicrophonePermission &&
-                            activity != null &&
-                            !ActivityCompat.shouldShowRequestPermissionRationale(
-                                activity,
-                                Manifest.permission.RECORD_AUDIO,
-                            )
-                        ) {
-                            context.startActivity(
-                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                    data = Uri.fromParts("package", context.packageName, null)
-                                },
-                            )
-                        } else {
-                            microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    },
-                    onStopVoiceRecording = {
-                        onUserInteraction()
-                        viewModel.stopVoiceRecording()
-                    },
-                )
+                        },
+                        onStopVoiceRecording = {
+                            onUserInteraction()
+                            viewModel.stopVoiceRecording()
+                        },
+                    )
+                }
             }
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -188,48 +206,48 @@ fun RemotePage(
                     .padding(bottom = 16.dp),
             )
         }
-    }
 
-    if (uiState.keyboard.showKeyboardSheet) {
-        KeyboardInputBottomSheet(
-            query = uiState.keyboard.query,
-            inputHint = uiState.keyboard.inputHint,
-            onDismiss = viewModel::dismissKeyboardSheet,
-            onSearch = {
-                onUserInteraction()
-                viewModel.dismissKeyboardSheet()
-                viewModel.onEnter()
-            },
-            onQueryChange = {
-                onUserInteraction()
-                viewModel.onQueryChange(it)
-            },
-        )
-    }
+        if (uiState.keyboard.showKeyboardSheet) {
+            KeyboardInputBottomSheet(
+                query = uiState.keyboard.query,
+                inputHint = uiState.keyboard.inputHint,
+                onDismiss = viewModel::dismissKeyboardSheet,
+                onSearch = {
+                    onUserInteraction()
+                    viewModel.dismissKeyboardSheet()
+                    viewModel.onEnter()
+                },
+                onQueryChange = {
+                    onUserInteraction()
+                    viewModel.onQueryChange(it)
+                },
+            )
+        }
 
-    if (isTutorialVisible) {
-        FirstConnectTutorialDialog(
-            step = tutorialStep,
-            uiState = uiState,
-            actions = TutorialActions(
-                onNavigationModeChanged = viewModel::onTutorialNavigationModeChanged,
-                onMediaControlsChanged = viewModel::onTutorialMediaControlsChanged,
-                onAutoReconnectChanged = viewModel::onTutorialAutoReconnectChanged,
-                onKeepScreenAwakeChanged = viewModel::onTutorialKeepScreenAwakeChanged,
-                onTheaterModeChanged = viewModel::onTutorialTheaterModeChanged,
-                onHapticFeedbackChanged = viewModel::onTutorialHapticFeedbackChanged,
-                onSmoothPressChanged = viewModel::onTutorialSmoothPressChanged,
-                onAutoShowKeyboardChanged = viewModel::onTutorialAutoShowKeyboardChanged,
-                onBack = { if (tutorialStep > 0) tutorialStep-- },
-                onNext = {
-                    if (tutorialStep < 2) tutorialStep++
-                },
-                onFinish = {
-                    tutorialStep = 0
-                    viewModel.onTutorialFinished()
-                },
-            ),
-            showMouseFeaturesHint = showMouseToggle,
-        )
+        if (isTutorialVisible) {
+            FirstConnectTutorialDialog(
+                step = tutorialStep,
+                uiState = uiState,
+                actions = TutorialActions(
+                    onNavigationModeChanged = viewModel::onTutorialNavigationModeChanged,
+                    onMediaControlsChanged = viewModel::onTutorialMediaControlsChanged,
+                    onAutoReconnectChanged = viewModel::onTutorialAutoReconnectChanged,
+                    onKeepScreenAwakeChanged = viewModel::onTutorialKeepScreenAwakeChanged,
+                    onTheaterModeChanged = viewModel::onTutorialTheaterModeChanged,
+                    onHapticFeedbackChanged = viewModel::onTutorialHapticFeedbackChanged,
+                    onSmoothPressChanged = viewModel::onTutorialSmoothPressChanged,
+                    onAutoShowKeyboardChanged = viewModel::onTutorialAutoShowKeyboardChanged,
+                    onBack = { if (tutorialStep > 0) tutorialStep-- },
+                    onNext = {
+                        if (tutorialStep < 2) tutorialStep++
+                    },
+                    onFinish = {
+                        tutorialStep = 0
+                        viewModel.onTutorialFinished()
+                    },
+                ),
+                showMouseFeaturesHint = showMouseToggle,
+            )
+        }
     }
 }

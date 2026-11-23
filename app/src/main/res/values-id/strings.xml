@@ -372,4 +372,13 @@ Unduh di sini:
     <string name="premium_success_title">Pembayaran Berhasil</string>
     <string name="premium_success_description">Terima kasih telah mendukung RemoteLASTv! Premium kini aktif dan iklan dihapus.</string>
     <string name="premium_success_continue">Nikmati</string>
+  <string name="update_title">Versi baru tersedia!</string>
+  <string name="update_message">Nikmati peningkatan dan fitur terbaru.</string>
+  <string name="update_current_version">Versi saat ini</string>
+  <string name="update_latest_version">Versi terbaru</string>
+  <string name="update_action">Perbarui</string>
+  <string name="update_later">Nanti</string>
+  <string name="update_build_version">Build %1$d</string>
+  <string name="update_download_complete">Pembaruan selesai diunduh</string>
+  <string name="update_install">Instal</string>
 </resources>

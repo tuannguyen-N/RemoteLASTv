@@ -17,9 +17,8 @@ android {
         applicationId = "com.tuannguyen.remotelastv"
         minSdk = 24
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.0.5"
-
+        versionCode = 20
+        versionName = "1.0.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -144,4 +143,7 @@ dependencies {
     implementation(libs.play.services.ads)
 
     implementation(libs.billing.ktx)
+
+    implementation(libs.app.update)
+    implementation(libs.app.update.ktx)
 }

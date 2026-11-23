@@ -17,6 +17,7 @@ local.properties
 
 /app/closedTesting/
 /app/production/
+/app/src/main/java/com/tuannguyen/remotelastv/data/tv/
 *.json
 *.dm
 

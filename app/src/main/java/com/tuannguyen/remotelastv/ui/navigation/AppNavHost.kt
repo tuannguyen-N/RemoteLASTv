@@ -31,11 +31,12 @@ import com.tuannguyen.remotelastv.ui.utils.sendFeedback
 @Composable
 fun AppNavHost(
     navController: NavHostController = rememberNavController(),
+    modifier: Modifier = Modifier
 ) {
     NavHost(
         navController = navController,
         startDestination = Route.Home,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {

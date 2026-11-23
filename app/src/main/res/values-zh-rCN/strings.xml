@@ -367,4 +367,13 @@
     <string name="rating_rate_on_google_play">在 Google Play 上评分</string>
     <string name="rating_maybe_later">以后再说</string>
     <string name="rating_thank_you">感谢您支持 RemoteLASTv！</string>
+    <string name="update_title">有新版本可用！</string>
+    <string name="update_message">体验最新的改进和功能。</string>
+    <string name="update_current_version">当前版本</string>
+    <string name="update_latest_version">最新版本</string>
+    <string name="update_action">更新</string>
+    <string name="update_later">稍后</string>
+    <string name="update_build_version">构建版本 %1$d</string>
+    <string name="update_download_complete">更新已下载</string>
+    <string name="update_install">安装</string>
 </resources>
