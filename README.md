@@ -2,11 +2,9 @@
 
 An Android app for discovering TVs on your local network and using your phone as a remote. RemoteLASTv currently supports remote control for **LG webOS TVs** and can discover **Android TV** devices.
 
-## Try the app
+## Get the app
 
-[**Download the latest APK**](https://drive.google.com/file/d/1zl1gzPEcqETvqn57NQHm-y6S3pR2iIqd/view)
-
-> The download link will work after an APK named `RemoteLASTv.apk` is uploaded to a GitHub Release. Android may ask you to allow installation from your browser or file manager.
+[**Download on Google Play**](https://play.google.com/store/apps/details?id=com.tuannguyen.remotelastv)
 
 ## Features
 
